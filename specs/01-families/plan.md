@@ -5,13 +5,13 @@
 > A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
 
 ## 1. Approach
-Build the rules in `lib/ration-desk.ts` as pure functions that return `Result`. Write the tests for R1–R10 first, then implement `maskCnic`, the desk data holder, `registerFamily` and `getFamily`. The page only collects input, calls the rules and saves the desk data in the browser. Methods for later features stay as safe defaults so the contract compiles.
+Build the rules in `lib/ration-desk.ts` as pure functions that return `Result`. Write the tests for R1–R10 first (49 tests, one per acceptance criterion), then implement `maskCnic`, the desk data holder, `registerFamily` and `getFamily`. The name must be checked as a string with at least one letter before anything else. The page only collects input, calls the rules and saves the desk data in the browser. Methods for later features stay as safe defaults so the contract compiles.
 
 ## 2. Files
 | File | New or changed | What it does |
 |---|---|---|
 | lib/ration-desk.ts | changed | `maskCnic`, `createRationDesk`, `registerFamily`, `getFamily`; later-feature methods return safe defaults |
-| tests/01-families.test.ts | new | 41 tests, one for every acceptance criterion |
+| tests/01-families.test.ts | new | 49 tests, one for every acceptance criterion |
 | app/families/page.tsx | new | register form, result message and family list |
 | app/page.tsx | changed | home link to the Families page |
 | app/globals.css | changed | minimal styles for the form and list |
@@ -38,6 +38,7 @@ Build the rules in `lib/ration-desk.ts` as pure functions that return `Result`. 
 | getFamily(cnic) | CNIC text | the family or nothing | R7, R9 |
 
 - Check fields in this order and stop at the first problem: name → CNIC → phone → area → members → income.
+- Name first: check `typeof name === "string"`, trim it, then require at least one letter. Empty, spaces-only and digits-only names are refused with `Family head name must contain valid text.`
 - Trim the name, CNIC, phone and area before checking and before the duplicate lookup.
 - Compute status by comparing income with `8000 × members` and `12000 × members` (no division, no rounding).
 - Save the family only after every check passes, and compute the status before saving.
@@ -51,7 +52,13 @@ All tests go in `tests/01-families.test.ts`. Each acceptance criterion has its o
 | Test name | Checks criterion | Test file |
 |---|---|---|
 | R1-a valid family is saved as eligible | R1-a | tests/01-families.test.ts |
-| R1-b blank name is refused and nothing is saved | R1-b | tests/01-families.test.ts |
+| R1-b blank or spaces-only name is refused and nothing is saved | R1-b | tests/01-families.test.ts |
+| R1-c digits-only name is refused and nothing is saved | R1-c | tests/01-families.test.ts |
+| R1-d letters with digits are accepted | R1-d | tests/01-families.test.ts |
+| R1-e spaces around the name are trimmed before saving | R1-e | tests/01-families.test.ts |
+| R1-f single-word name is accepted | R1-f | tests/01-families.test.ts |
+| R1-g name with spaces between words is accepted | R1-g | tests/01-families.test.ts |
+| R1-h a non-string name is refused and nothing is saved | R1-h | tests/01-families.test.ts |
 | R2-a CNIC 42101-1234567-1 is accepted | R2-a | tests/01-families.test.ts |
 | R2-b CNIC with a 4-digit start is refused | R2-b | tests/01-families.test.ts |
 | R2-c CNIC with a 6-digit middle is refused | R2-c | tests/01-families.test.ts |
@@ -87,12 +94,16 @@ All tests go in `tests/01-families.test.ts`. Each acceptance criterion has its o
 | R8-h 3 members at 36000 is review | R8-h | tests/01-families.test.ts |
 | R8-i 3 members at 36001 is not eligible | R8-i | tests/01-families.test.ts |
 | R8-j 4 members at 24000 is eligible | R8-j | tests/01-families.test.ts |
+| R8-k 4 members at income 0 is eligible | R8-k | tests/01-families.test.ts |
+| R8-l 2 members at 8001 is eligible (Rs 4,000.50 each) | R8-l | tests/01-families.test.ts |
 | R9-a maskCnic returns 42101-*******-1 | R9-a | tests/01-families.test.ts |
 | R9-b the list shows only the masked CNIC | R9-b | tests/01-families.test.ts |
 | R10-a invalid members saves nothing | R10-a | tests/01-families.test.ts |
 | R10-b two bad fields show one message and save nothing | R10-b | tests/01-families.test.ts |
 
 ## 7. Risks
+- A non-string name would throw on `.trim()`. Check `typeof name === "string"` first and return the name error.
+- A digits-only name must be refused, but mixed text such as `Ali Khan123` must be accepted. Test for at least one letter, not a length or digit check.
 - Threshold mistakes at Rs 8,000 and Rs 12,000. Compare with multiplication (`income <= 8000 * members`) instead of division to avoid floating-point errors.
 - Masking off by one star. Test the exact string `42101-*******-1`.
 - Duplicate check must run on the trimmed CNIC, or a spaced copy creates a second family.

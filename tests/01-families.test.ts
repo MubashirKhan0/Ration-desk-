@@ -60,6 +60,50 @@ describe("Feature 1: Families", () => {
       expectRefused(desk.registerFamily(validFamily({ name: "   " })));
       expect(desk.getFamily("42101-1234567-1")).toBeUndefined();
     });
+
+    it("R1-c: refuses a digits-only name with the exact message", () => {
+      const desk = createRationDesk();
+      const result = desk.registerFamily(validFamily({ name: "12345" }));
+
+      expect(result).toEqual({ ok: false, error: "Family head name must contain valid text." });
+      expect(desk.getFamily("42101-1234567-1")).toBeUndefined();
+    });
+
+    it("R1-d: accepts a name with letters and digits", () => {
+      const desk = createRationDesk();
+      const result = desk.registerFamily(validFamily({ name: "Ali Khan123" }));
+
+      expect(result.ok).toBe(true);
+      expect(desk.getFamily("42101-1234567-1")?.name).toBe("Ali Khan123");
+    });
+
+    it("R1-e: trims spaces around the name before saving", () => {
+      const desk = createRationDesk();
+
+      expect(desk.registerFamily(validFamily({ name: " Ali Khan " })).ok).toBe(true);
+      expect(desk.getFamily("42101-1234567-1")?.name).toBe("Ali Khan");
+    });
+
+    it("R1-f: accepts a single-word name", () => {
+      const desk = createRationDesk();
+
+      expect(desk.registerFamily(validFamily({ name: "Ali" })).ok).toBe(true);
+    });
+
+    it("R1-g: accepts a name with spaces between words", () => {
+      const desk = createRationDesk();
+
+      expect(desk.registerFamily(validFamily({ name: "Ali Ahmed Khan" })).ok).toBe(true);
+    });
+
+    it("R1-h: refuses a non-string name and saves nothing", () => {
+      const desk = createRationDesk();
+      const result = desk.registerFamily(validFamily({ name: 12345 as unknown as string }));
+
+      expect(result).toEqual({ ok: false, error: "Family head name must contain valid text." });
+      expect(desk.getFamily("42101-1234567-1")).toBeUndefined();
+      expect(savedFamilyCount(desk)).toBe(0);
+    });
   });
 
   describe("R2: CNIC format", () => {
@@ -291,6 +335,18 @@ describe("Feature 1: Families", () => {
       const desk = createRationDesk();
 
       expectSavedWithStatus(desk.registerFamily(validFamily({ members: 4, income: 24000 })), "eligible");
+    });
+
+    it("R8-k: 4 members at income 0 is eligible", () => {
+      const desk = createRationDesk();
+
+      expectSavedWithStatus(desk.registerFamily(validFamily({ members: 4, income: 0 })), "eligible");
+    });
+
+    it("R8-l: 2 members at 8001 is eligible at Rs 4000.50 each (not rounded)", () => {
+      const desk = createRationDesk();
+
+      expectSavedWithStatus(desk.registerFamily(validFamily({ members: 2, income: 8001 })), "eligible");
     });
   });
 

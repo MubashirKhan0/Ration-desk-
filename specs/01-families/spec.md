@@ -16,24 +16,29 @@ supervisor's review, or is not eligible.
 - As a volunteer, I want the form to reject a wrong CNIC or phone straight away, so that our records stay clean.
 - As a supervisor, I want to see which families need review, so that I can check the difficult cases myself.
 - As a volunteer, I want the CNIC partly hidden on screen, so that a family's ID is not shown to everyone at the desk.
+- As a volunteer, I want the name field to reject numbers, so that a number is never saved as a person's name.
 
 ## 3. Rules
-- R1: Every family must have the name of the head of the family. A blank name is refused.
+- R1: The name of the head of the family must be text (a string), not a number. It must contain at least one letter. Names made only of digits, empty names, and spaces-only names are refused. Leading and trailing spaces are trimmed before saving. Other characters are allowed when the name also contains a letter. A bad name shows: "Family head name must contain valid text."
 - R2: A CNIC must be in the form 5 digits, a dash, 7 digits, a dash, 1 digit (for example `42101-1234567-1`).
 - R3: A phone number must be exactly 11 digits and must start with `03` (for example `03001234567`).
 - R4: The area must be one of these five: Naya Nazimabad, Orangi, Korangi, Lyari, Malir.
 - R5: The number of family members must be a whole number from 1 to 20.
 - R6: The monthly income of the whole family must be a whole number of rupees.
 - R7: The same CNIC cannot be registered twice.
-- R8: Eligibility is decided by income per person (income divided by members):
-  up to Rs 8,000 per person is **eligible**, more than Rs 8,000 and up to Rs 12,000 is
-  **review** (a supervisor checks; no ration yet), and more than Rs 12,000 is **not eligible**.
+- R8: Eligibility is decided by income per person: the family's monthly income divided by the number of members, never rounded. Rs 0 to Rs 8,000 per person (including both limits) is **eligible**; more than Rs 8,000 and up to Rs 12,000 is **review** (a supervisor checks; no ration yet); more than Rs 12,000 is **not eligible**. A review or not-eligible family is still saved with that status.
 - R9: A full CNIC is never shown on screen. It is shown as `42101-*******-1`.
 - R10: If anything in the form is wrong, nothing is saved and a clear message is shown.
 
 ## 4. Acceptance criteria
 - R1-a: Given a head name "Ayesha Khan", CNIC `42101-1234567-1`, phone `03001234567`, area Orangi, 4 members and income 20000, when the family is registered, then it is saved and its status is eligible.
-- R1-b: Given the head name is empty (or only spaces), when the family is registered, then it is refused with a clear message about the name and nothing is saved.
+- R1-b: Given the head name is empty (or only spaces), when the family is registered, then it is refused with "Family head name must contain valid text." and nothing is saved.
+- R1-c: Given the head name `12345` (digits only), when the family is registered, then it is refused with "Family head name must contain valid text." and nothing is saved.
+- R1-d: Given the head name `Ali Khan123` (a string with letters and digits), when the family is registered, then it is accepted because it contains at least one letter.
+- R1-e: Given the head name ` Ali Khan ` (spaces around it), when the family is registered, then it is accepted and saved as `Ali Khan`.
+- R1-f: Given the head name `Ali`, when the family is registered, then it is accepted.
+- R1-g: Given the head name `Ali Ahmed Khan` (spaces between words), when the family is registered, then it is accepted.
+- R1-h: Given the head name is the number 12345 instead of text, when the family is registered, then it is refused and nothing is saved.
 - R2-a: Given the CNIC `42101-1234567-1` and all other fields valid, when the family is registered, then it is accepted.
 - R2-b: Given the CNIC `4210-1234567-1` (only 4 digits at the start), when the family is registered, then it is refused with a clear message about the CNIC.
 - R2-c: Given the CNIC `42101-123456-1` (only 6 digits in the middle), when the family is registered, then it is refused.
@@ -69,19 +74,23 @@ supervisor's review, or is not eligible.
 - R8-h: Given 3 members and income 36000 (Rs 12,000 each), when the family is registered, then its status is review.
 - R8-i: Given 3 members and income 36001 (about Rs 12,000.33 each), when the family is registered, then its status is not eligible.
 - R8-j: Given 4 members and income 24000 (Rs 6,000 each), when the family is registered, then its status is eligible.
+- R8-k: Given 4 members and income 0 (Rs 0 each), when the family is registered, then its status is eligible.
+- R8-l: Given 2 members and income 8001 (Rs 4,000.50 each), when the family is registered, then its status is eligible (the result is not rounded).
 - R9-a: Given the family `42101-1234567-1` is registered, when it is shown on any screen, then the CNIC appears as `42101-*******-1` and the full CNIC is never displayed.
 - R9-b: Given the full CNIC is kept for duplicate checks, when any screen shows the family, then only the masked CNIC is displayed.
 - R10-a: Given all fields are valid except 0 members, when the family is registered, then nothing is saved (the family cannot be found afterwards) and a clear message about members is shown.
 - R10-b: Given the CNIC is invalid and the phone is also invalid, when the family is registered, then nothing is saved and one clear message about the first bad field (the CNIC) is shown.
 
 ## 5. Edge cases
-- Spaces around the CNIC, phone or area are removed before checking (for example `  03001234567  ` is accepted).
+- Spaces around the name, CNIC, phone or area are removed before checking (for example `  03001234567  ` is accepted).
+- The name must be text with at least one letter. Names made only of digits (such as `12345`) are refused. A name with letters and digits or symbols (such as `Ali Khan123` or `Ali-Khan`) is accepted.
 - A name made only of spaces is treated as blank and refused.
+- A name with spaces between words is allowed; leading and trailing spaces are removed before saving.
 - Area matching is exact, so `Orangi` is accepted but `orangi` and `ORANGI` are refused.
 - A CNIC with a missing dash or extra characters is refused.
-- Income of 0 is accepted; negative income and decimal income are refused.
+- Income of 0 is accepted and gives Rs 0 per person, which is eligible; negative and decimal income are refused.
 - Members of 0, 21 or a decimal (such as 4.5) are refused; only whole numbers 1 to 20 are accepted.
-- Income per person is calculated exactly, without rounding, so Rs 8,000.50 per person counts as review.
+- Income per person is calculated exactly, without rounding. For example, Rs 8,001 for 2 members is Rs 4,000.50 per person (eligible), while Rs 16,001 for 2 members is Rs 8,000.50 per person (review).
 - A duplicate CNIC is refused even if the rest of the form is different (a different name, or spaces around the CNIC).
 - A family that is review or not eligible is still saved with its status, but it gets no ration.
 
@@ -95,12 +104,17 @@ supervisor's review, or is not eligible.
 | Question | Client's answer |
 |---|---|
 | May the head name be blank or only spaces? | No. A blank or spaces-only name is refused. |
+| Must the head name be text only? | It must be a string with at least one letter. Names made only of digits are refused. |
+| Are leading and trailing spaces around the name kept? | No. They are removed before saving. |
+| Are names with spaces between words allowed? | Yes, for example `Ayesha Khan`. |
+| Are hyphens, apostrophes or dots allowed in a name? | Yes, as long as the name also contains a letter. |
+| What message does a bad name show? | "Family head name must contain valid text." |
 | Is the area match case-sensitive? | Yes. The area must match exactly (`Orangi`, not `orangi`). |
-| Is a monthly income of 0 allowed? Are negative and decimal incomes refused? | Yes, 0 is allowed. Negative and decimal incomes are refused. |
+| Is a monthly income of 0 allowed? Are negative and decimal incomes refused? | Yes, 0 is allowed and is eligible. Negative and decimal incomes are refused. |
 | How is income per person rounded? | Not rounded. Use exact division (Rs 8,000.50 per person counts as review). |
-| Are spaces around the CNIC, phone and area trimmed before checking? | Yes, trim spaces before checking. |
+| Are spaces around the name, CNIC, phone and area trimmed before checking? | Yes, trim spaces before checking. |
 | When several fields are wrong, how many messages are shown? | One clear message for the first bad field, in form order. |
-| Are the exact error words fixed by the client? | No. We write short, clear messages ourselves. |
+| Are the exact error words fixed by the client? | Only for the name. Other messages we write ourselves. |
 | Is the hidden part of the CNIC always 7 stars? | Yes, always `42101-*******-1`. |
 | Is a review or not-eligible family still saved (with its status)? | Yes, saved with its status but given no ration. |
 
@@ -109,3 +123,6 @@ supervisor's review, or is not eligible.
 - v2 (2026-12-14): client answers added to Section 7; status set to Checked.
 - v3 (2026-12-14): reviewed against R1–R10; edge cases tidied, R9-b reworded.
 - v4 (2026-12-14): Feature 1 built; tests and build pass; status set to Done.
+- v5 (2026-12-14): added the client's name-text rule (R1) and income-per-person clarification (R8). CNIC masking stays R9. Status set to Checked; code and tests still to update.
+- v6 (2026-12-14): resolved the name contradiction. The name must be a string with at least one letter; numbers-only names are refused; mixed text such as `Ali Khan123` is accepted.
+- v7 (2026-12-14): implemented v5/v6. `registerFamily` now checks the name is a string with at least one letter and uses the exact message; added tests R1-c…R1-h and R8-k/R8-l. 49 family tests pass and the build is green. Status set to Done.

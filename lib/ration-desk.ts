@@ -121,14 +121,17 @@ export function createRationDesk(saved?: DeskData): RationDesk {
 
   return {
     registerFamily(input: FamilyInput): Result<{ status: Status }> {
+      if (typeof input.name !== "string") {
+        return { ok: false, error: "Family head name must contain valid text." };
+      }
       const name = input.name.trim();
       const cnic = input.cnic.trim();
       const phone = input.phone.trim();
       const area = input.area.trim();
       const { members, income } = input;
 
-      if (name.length === 0) {
-        return { ok: false, error: "Head of family name is required." };
+      if (name.length === 0 || !/[A-Za-z]/.test(name)) {
+        return { ok: false, error: "Family head name must contain valid text." };
       }
       if (!CNIC_PATTERN.test(cnic)) {
         return { ok: false, error: "CNIC must look like 42101-1234567-1." };
