@@ -7,12 +7,17 @@ Write rules about HOW to work. Do not write features here: features go in specs.
 
 ## 1. About the project
 <!-- 2 or 3 lines: what is this app, and who uses it? -->
-Write here
+A small web app for a welfare desk in Karachi. Volunteers use it at the desk;
+a supervisor checks difficult cases. Keep it simple enough for a volunteer
+to use without training.
 
 ## 2. Tech and folders
 <!-- Which tools? Which folder holds what? -->
 - Next.js (App Router) with TypeScript. Tests with Vitest.
-- Write here: what goes in app/, lib/, tests/ and specs/
+- `app/`: pages and screen code only. No business rules here.
+- `lib/`: business rules and data (`lib/ration-desk.ts`). No React, no storage, no DB.
+- `tests/`: one Vitest file per feature, e.g. `tests/01-families.test.ts`.
+- `specs/`: one numbered folder per feature, each with `spec.md`, `plan.md`, `tasks.md`.
 
 ## 3. Commands
 - Install: `npm install`
@@ -22,27 +27,48 @@ Write here
 
 ## 4. How we work
 <!-- The order AI must follow. Example: read the spec first, one task at a time, stop after each task. -->
-- Write here
+- Read `CLIENT-BRIEF.md` and the feature's `spec.md` before writing any code.
+- Build one task at a time from `tasks.md`. Do not start the next task until the current one is checked off.
+- Write the test first, then the code. Stop and report after each task.
+- If the brief or spec is unclear, ask. Do not guess a rule.
+- Keep `tasks.md` and the spec status up to date as you go.
 
 ## 5. Code rules
 <!-- Example: keep business rules in lib/ only. Small functions. Simple names. -->
-- Write here
+- Business rules live in `lib/` only; UI lives in `app/` only. Never mix them.
+- Small functions, plain names, short files. Reuse `AREAS` and `ITEMS`; never retype strings.
+- Rule functions return `Result` (`{ ok: true, ... }` or `{ ok: false, error }`); never throw for user mistakes.
+- No `any`, no dead code, no leftover `console.log`. Match the style already in the file.
+- Do not add a package without asking first.
 
 ## 6. Testing rules
 <!-- Example: every rule in the spec has a test. Never delete or skip a test to make it pass. -->
-- Write here
+- Every rule (R1–R26) has at least one test, including its failure case.
+- Test the edge values, e.g. income boundaries and package size limits.
+- Never delete, skip, or weaken a test to make it pass. Fix the code instead.
+- Use made-up data only. Run `npm test` before calling a task done.
 
 ## 7. Git rules
 <!-- Example: one branch per feature. Never push straight to main. Commit message style. -->
-- Write here
+- One branch per feature, e.g. `feature/01-families`. Never commit to `main` directly.
+- Small commits, one task each. Message style: `feat: add CNIC check`.
+- Do not commit unless asked. Do not commit `.env` files or secrets.
+- Pull before starting a new feature; keep history linear.
 
 ## 8. Safety and data
 <!-- Example: made-up data only. Never show a full CNIC. Ask before installing a package or deleting a file. -->
-- Write here
+- Made-up names, CNICs and phone numbers only. Never real people's details.
+- Never show a full CNIC on screen; always use `maskCnic`.
+- Ask before installing a package, deleting a file, or changing names in `lib/ration-desk.ts`.
+- Keep secrets in `.env`, never in code or commits.
 
 ## 9. A task is done when
 <!-- Your checklist. Example: tests pass, build passes, tasks.md ticked. -->
-- Write here
+- Its tests pass and `npm test` is green.
+- `npm run build` passes.
+- The task is ticked in `tasks.md` and the spec status is updated.
+- The rule's acceptance criteria are met and no full CNIC is visible.
+- Only the expected files changed; nothing unrelated was touched.
 
 ## 10. Function names (do not change)
 The lead's tests use these. They are written in `lib/ration-desk.ts`.
