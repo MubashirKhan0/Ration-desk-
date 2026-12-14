@@ -1,7 +1,7 @@
 # Spec: Stock
 
 - Feature: 02 Stock
-- Status: Checked
+- Status: Done
 
 > A spec says WHAT and WHY. Do not write code, file names or libraries here.
 
@@ -81,3 +81,4 @@ Volunteers cannot see how much ration is left, so stock runs out without warning
 
 ## 8. Change log
 - v1 (2026-12-14): first version. Client set the low-stock limit at 10 units per item (warn at 10 or less) and confirmed Feature 2 only adds stock.
+- v2 (2026-12-15): Feature 2 built. Added stock state, `addStock`, `getStock`, `getLowStockItems`, `packageFor` and the Stock page with persistence. All 25 stock tests pass and the build is green. Status set to Done.

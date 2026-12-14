@@ -44,6 +44,11 @@ a {
   font-weight: 600;
 }
 
+.low-stock {
+  color: #a32020;
+  font-weight: 600;
+}
+
 table {
   border-collapse: collapse;
   width: 100%;
