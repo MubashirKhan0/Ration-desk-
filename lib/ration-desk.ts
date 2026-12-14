@@ -55,9 +55,30 @@ export type RationDesk = {
 
 const CNIC_PATTERN = /^\d{5}-\d{7}-\d{1}$/;
 const PHONE_PATTERN = /^03\d{9}$/;
+const LOW_STOCK_LIMIT = 10;
+
+const SMALL_PACKAGE: Record<Item, number> = {
+  flour: 10,
+  rice: 5,
+  sugar: 2,
+  oil: 2,
+  daal: 2,
+};
+
+const LARGE_PACKAGE: Record<Item, number> = {
+  flour: 20,
+  rice: 10,
+  sugar: 4,
+  oil: 4,
+  daal: 4,
+};
 
 function isArea(value: string): value is Area {
   return (AREAS as readonly string[]).includes(value);
+}
+
+function isItem(value: string): value is Item {
+  return (ITEMS as readonly string[]).includes(value);
 }
 
 function isStatus(value: unknown): value is Status {
@@ -91,6 +112,19 @@ function emptyItems(): Record<Item, number> {
   return Object.fromEntries(ITEMS.map((item) => [item, 0])) as Record<Item, number>;
 }
 
+/** Old or broken saved stock must not crash or go below 0. Bad values become 0. */
+function readSavedStock(saved: DeskData): Record<Item, number> {
+  const stock = emptyItems();
+  if (!isRecord(saved) || !isRecord(saved.stock)) return stock;
+  for (const item of ITEMS) {
+    const value = saved.stock[item];
+    if (typeof value === "number" && Number.isInteger(value) && value >= 0) {
+      stock[item] = value;
+    }
+  }
+  return stock;
+}
+
 function emptyAreas(): Record<Area, number> {
   return Object.fromEntries(AREAS.map((area) => [area, 0])) as Record<Area, number>;
 }
@@ -107,12 +141,18 @@ export function maskCnic(cnic: string): string {
   return cnic.replace(/^(\d{5})-\d{7}-(\d{1})$/, "$1-*******-$2");
 }
 
+/** The package a family gets: Small for 1–4 members, Large for 5–20 members. */
+export function packageFor(members: number): Record<Item, number> {
+  return members <= 4 ? { ...SMALL_PACKAGE } : { ...LARGE_PACKAGE };
+}
+
 /**
  * Makes a desk. With saved data (from getData), it continues from that data.
  * Each desk keeps its own data: two desks never share families, stock or slips.
  */
 export function createRationDesk(saved?: DeskData): RationDesk {
   const families: Family[] = readSavedFamilies(saved);
+  const stock: Record<Item, number> = readSavedStock(saved);
 
   function findFamily(cnic: string): Family | undefined {
     const wanted = cnic.trim();
@@ -162,17 +202,24 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return family ? { ...family } : undefined;
     },
 
-    // Feature 2: stock is built later.
-    addStock(): Result {
-      return { ok: false, error: "Stock is not available yet." };
+    addStock(item: string, quantity: number): Result {
+      const wanted = typeof item === "string" ? item.trim() : "";
+      if (!isItem(wanted)) {
+        return { ok: false, error: `Item must be one of: ${ITEMS.join(", ")}.` };
+      }
+      if (!Number.isInteger(quantity) || quantity <= 0) {
+        return { ok: false, error: "Quantity must be a whole number above 0." };
+      }
+      stock[wanted] += quantity;
+      return { ok: true };
     },
 
     getStock(): Record<Item, number> {
-      return emptyItems();
+      return { ...stock };
     },
 
     getLowStockItems(): Item[] {
-      return [];
+      return ITEMS.filter((item) => stock[item] <= LOW_STOCK_LIMIT);
     },
 
     // Feature 3: distribution is built later.
@@ -191,7 +238,10 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     getData(): DeskData {
-      return { families: families.map((family) => ({ ...family })) };
+      return {
+        families: families.map((family) => ({ ...family })),
+        stock: { ...stock },
+      };
     },
   };
 }
