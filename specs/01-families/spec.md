@@ -1,7 +1,7 @@
 # Spec: Families
 
 - Feature: 01 Families
-- Status: Checked
+- Status: Done
 
 > A spec says WHAT and WHY. Do not write code, file names or libraries here.
 
@@ -108,3 +108,4 @@ supervisor's review, or is not eligible.
 - v1 (2026-12-14): first version from CLIENT-BRIEF.md R1–R10. Client answers still pending.
 - v2 (2026-12-14): client answers added to Section 7; status set to Checked.
 - v3 (2026-12-14): reviewed against R1–R10; edge cases tidied, R9-b reworded.
+- v4 (2026-12-14): Feature 1 built; tests and build pass; status set to Done.
