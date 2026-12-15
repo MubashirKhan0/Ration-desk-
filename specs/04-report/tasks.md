@@ -1,9 +1,21 @@
-# Tasks: (feature name)
+# Tasks: Monthly Report
 
-- Plan: specs/(folder)/plan.md
+- Plan: specs/04-report/plan.md
 
 > Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
 
-- [ ] 1 (R_): ... | Files: ... | Done when: ...
-- [ ] 2 (R_): ... | Files: ... | Done when: ...
-- [ ] Last: run `npm test` and `npm run build`, set the spec status to Done | Done when: both are green
+> Prerequisite: Features 1–3 are built. The current `getMonthlyReport` in `lib/ration-desk.ts` is a stub that returns zeros, so every R22–R26 test fails until it is replaced.
+
+- [ ] 1 (R22): Write 9 failing tests for the month count: the day before, the first day, the last day and the day after the month, an empty month, one family, the current-month default, a malformed month, a future month and the empty report for a bad month | Files: tests/04-report.test.ts | Done when: the 9 new tests are written and fail because the month helpers and the real report do not exist yet
+- [ ] 2 (R23): Write 5 failing tests for the area counts: all five areas, one area with 1, an empty month, the sum equal to families served, and a ration outside the month | Files: tests/04-report.test.ts | Done when: the 5 new tests fail
+- [ ] 3 (R24): Write 5 failing tests for the item totals: Small, Small plus Large, an empty month, last month's ration and a refused ration | Files: tests/04-report.test.ts | Done when: the 5 new tests fail
+- [ ] 4 (R25): Write 8 failing tests for the not-served list: served versus unserved, an empty list, registration order, review and not-eligible families, the Rs 8,000 and Rs 8,001 boundary, last month's ration, the masked CNIC and a ration after the month | Files: tests/04-report.test.ts | Done when: the 8 new tests fail
+- [ ] 5 (R26): Write 6 failing tests for the CSV: the December totals, an empty month, no names or CNICs, a future month refused, a malformed month refused, and every number equal to the report | Files: tests/04-report.test.ts | Done when: the 6 new tests fail
+- [ ] 6 (R22): Build the month helpers in a new `lib/report.ts` (`currentMonth`, `isRealMonth`, `monthError`) and make `getMonthlyReport` return the empty report for a malformed or future month; trim the month text | Files: lib/report.ts, lib/ration-desk.ts | Done when: the 9 R22 tests pass
+- [ ] 7 (R23, R24): Build the month filter (`date` starts with the month), the distinct CNIC set for families served, the five area counts and the five item totals; tighten the saved-distribution check so the area is one of `AREAS` | Files: lib/ration-desk.ts | Done when: the R23 and R24 tests pass
+- [ ] 8 (R25): Build `notServed` from eligible families in saved order whose CNIC is not in the month's served set, with no registration-date filter | Files: lib/ration-desk.ts | Done when: the 8 R25 tests pass
+- [ ] 9 (R26): Build `reportFileName` and `reportToCsv` in `lib/report.ts`: fixed order, totals only, units on item labels, the not-served count, `\n` line breaks and no names or CNICs | Files: lib/report.ts | Done when: the 6 R26 tests pass
+- [ ] 10 (R22, R23, R24, R25): Build the Report page with a month field (current month by default), the families-served summary, the five-area table, the five-item table with units, the not-served list with name, masked CNIC and area, and the clear message for a malformed or future month; add the Home link and the table styles | Files: app/report/page.tsx, app/page.tsx, app/globals.css | Done when: changing the month updates every section, all five areas and items show even at 0, and a bad month shows a message instead of a report
+- [ ] 11 (R26): Add the Download CSV button, build the file with `reportFileName` and `reportToCsv`, and download it with a temporary link; block the download when the month is malformed or in the future | Files: app/report/page.tsx | Done when: the file is named `ration-report-2026-12.csv` for December 2026, its numbers match the screen, and a bad month downloads nothing
+- [ ] 12 (R22, R25): Check the page end to end: the not-served list shows the masked CNIC only, no full CNIC appears anywhere, the CSV has no names or CNICs, and changing the month does not change saved families, stock or slips | Files: app/report/page.tsx | Done when: a manual walkthrough of the page and the CSV shows no full CNIC and no saved data changes
+- [ ] Last: run `npm test` and `npm run build`, set the spec status to Done | Done when: all 33 new tests pass, the existing tests still pass, and the build is green
