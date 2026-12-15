@@ -9,6 +9,7 @@ import {
   type MonthlyReport,
   type RationDesk,
 } from "@/lib/ration-desk";
+import { reportFileName, reportToCsv } from "@/lib/report";
 
 const AYESHA: FamilyInput = {
   name: "Ayesha Khan",
@@ -429,53 +430,81 @@ describe("Feature 4: Monthly report", () => {
     });
   });
 
-  describe("R26: the CSV totals", () => {
-    it("R26-a: the December report holds the expected CSV totals", () => {
+  describe("R26: the CSV file", () => {
+    const HEADER =
+      "Slip,Date,Family,Masked CNIC,Area,Package,Flour (kg),Rice (kg),Sugar (kg),Oil (litres),Daal (kg)";
+
+    it("R26-a: the December CSV has two family rows and the month totals", () => {
       const desk = deskWith(AYESHA, BILAL, FARAH);
       stockUp(desk);
       give(desk, AYESHA.cnic, "2026-12-01");
       give(desk, BILAL.cnic, "2026-12-31");
 
       const report = desk.getMonthlyReport("2026-12");
+      const csv = reportToCsv(
+        "2026-12",
+        report,
+        desk.getMonthlyDistributions("2026-12"),
+      );
 
-      expect(report.familiesServed).toBe(2);
-      expect(report.notServed).toHaveLength(1);
-      expect(report.notServed[0]).toBe(FARAH.cnic);
-      expect(report.byArea).toEqual({
-        "Naya Nazimabad": 0,
-        Orangi: 1,
-        Korangi: 1,
-        Lyari: 0,
-        Malir: 0,
-      });
-      expect(report.stockUsed).toEqual({ flour: 30, rice: 15, sugar: 6, oil: 6, daal: 6 });
+      expect(reportFileName("2026-12")).toBe("ration-report-2026-12.csv");
+      expect(csv).toBe(
+        [
+          "Month,2026-12",
+          "Families served,2",
+          HEADER,
+          "2026-12-01-001,2026-12-01,Ayesha Khan,42101-*******-1,Orangi,Small,10,5,2,2,2",
+          "2026-12-31-001,2026-12-31,Bilal Khan,42101-*******-2,Korangi,Large,20,10,4,4,4",
+          "Item,This month",
+          "Flour (kg),30",
+          "Rice (kg),15",
+          "Sugar (kg),6",
+          "Oil (litres),6",
+          "Daal (kg),6",
+        ].join("\n"),
+      );
+      expect(csv).not.toContain("Families not served");
+      expect(csv).not.toContain("Area,Families served");
     });
 
-    it("R26-b: an empty month has zero totals and lists the eligible families", () => {
+    it("R26-b: an empty month CSV has no family rows and zero totals", () => {
       const desk = deskWith(AYESHA, BILAL, FARAH);
 
       const report = desk.getMonthlyReport("2026-11");
+      const rows = desk.getMonthlyDistributions("2026-11");
 
-      expect(report.familiesServed).toBe(0);
+      expect(rows).toEqual([]);
       expect(report.notServed).toHaveLength(3);
-      for (const area of AREAS) {
-        expect(report.byArea[area]).toBe(0);
-      }
-      for (const item of ITEMS) {
-        expect(report.stockUsed[item]).toBe(0);
-      }
+      expect(reportToCsv("2026-11", report, rows)).toBe(
+        [
+          "Month,2026-11",
+          "Families served,0",
+          HEADER,
+          "Item,This month",
+          "Flour (kg),0",
+          "Rice (kg),0",
+          "Sugar (kg),0",
+          "Oil (litres),0",
+          "Daal (kg),0",
+        ].join("\n"),
+      );
     });
 
-    it("R26-c: the report totals carry no family name", () => {
+    it("R26-c: every family row shows the masked CNIC only", () => {
       const desk = deskWith(AYESHA, FARAH);
       stockUp(desk);
       give(desk, AYESHA.cnic, "2026-12-01");
 
-      const report = desk.getMonthlyReport("2026-12");
+      const csv = reportToCsv(
+        "2026-12",
+        desk.getMonthlyReport("2026-12"),
+        desk.getMonthlyDistributions("2026-12"),
+      );
 
-      expect(report.familiesServed).toBe(1);
-      expect(JSON.stringify(report)).not.toContain("Ayesha Khan");
-      expect(JSON.stringify(report)).not.toContain("Farah Bibi");
+      expect(csv).toContain("Ayesha Khan");
+      expect(csv).toContain("42101-*******-1");
+      expect(csv).not.toContain("42101-1234567-1");
+      expect(csv).not.toContain("Farah Bibi");
     });
 
     it("R26-d: a future month is refused before download", () => {
@@ -484,6 +513,7 @@ describe("Feature 4: Monthly report", () => {
       stockUp(desk);
 
       expectEmptyReport(desk.getMonthlyReport("2027-01"));
+      expect(desk.getMonthlyDistributions("2027-01")).toEqual([]);
     });
 
     it("R26-e: a malformed month is refused before download", () => {
@@ -491,26 +521,25 @@ describe("Feature 4: Monthly report", () => {
       stockUp(desk);
 
       expectEmptyReport(desk.getMonthlyReport("2026-13"));
+      expect(desk.getMonthlyDistributions("2026-13")).toEqual([]);
     });
 
-    it("R26-f: every report number equals the expected screen report", () => {
+    it("R26-f: the CSV totals equal the screen and the family rows", () => {
       const desk = deskWith(AYESHA, BILAL, FARAH);
       stockUp(desk);
       give(desk, AYESHA.cnic, "2026-12-01");
       give(desk, BILAL.cnic, "2026-12-31");
 
-      expect(desk.getMonthlyReport("2026-12")).toEqual({
-        familiesServed: 2,
-        byArea: {
-          "Naya Nazimabad": 0,
-          Orangi: 1,
-          Korangi: 1,
-          Lyari: 0,
-          Malir: 0,
-        },
-        stockUsed: { flour: 30, rice: 15, sugar: 6, oil: 6, daal: 6 },
-        notServed: [FARAH.cnic],
-      });
+      const report = desk.getMonthlyReport("2026-12");
+      const rows = desk.getMonthlyDistributions("2026-12");
+      const csv = reportToCsv("2026-12", report, rows);
+
+      expect(rows).toHaveLength(2);
+      expect(csv).toContain(`Families served,${report.familiesServed}`);
+      for (const item of ITEMS) {
+        const sum = rows.reduce((total, row) => total + row.package[item], 0);
+        expect(sum).toBe(report.stockUsed[item]);
+      }
     });
   });
 });

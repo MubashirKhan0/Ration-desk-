@@ -9,6 +9,8 @@
  * - Every function returns a result. It never shows anything on the screen.
  */
 
+import { monthError } from "./report";
+
 export const AREAS = ["Naya Nazimabad", "Orangi", "Korangi", "Lyari", "Malir"] as const;
 export const ITEMS = ["flour", "rice", "sugar", "oil", "daal"] as const;
 
@@ -63,6 +65,7 @@ export type RationDesk = {
   getLowStockItems(): Item[];
   distribute(cnic: string, date: string): Result<{ slip: string; package: Record<Item, number> }>; // date like "2026-12-14"
   getMonthlyReport(month: string): MonthlyReport; // month like "2026-12"
+  getMonthlyDistributions(month: string): Distribution[]; // successful rations dated in that month
   getData(): DeskData;
 };
 
@@ -183,6 +186,7 @@ function isDistribution(value: unknown): value is Distribution {
     typeof value.cnic === "string" &&
     typeof value.name === "string" &&
     typeof value.area === "string" &&
+    isArea(value.area) &&
     typeof value.date === "string" &&
     isRealDate(value.date) &&
     (value.packageSize === "Small" || value.packageSize === "Large") &&
@@ -242,6 +246,11 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       }
     }
     return latest;
+  }
+
+  /** Successful rations dated in one month, in the order they were saved. */
+  function monthRecords(month: string): Distribution[] {
+    return distributions.filter((record) => record.date.slice(0, 7) === month);
   }
 
   return {
@@ -357,14 +366,50 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return { ok: true, slip, package: pkg };
     },
 
-    // Feature 4: the monthly report is built later.
-    getMonthlyReport(): MonthlyReport {
+    getMonthlyReport(month: string): MonthlyReport {
+      const wanted = typeof month === "string" ? month.trim() : "";
+      if (monthError(wanted) !== null) {
+        return {
+          familiesServed: 0,
+          byArea: emptyAreas(),
+          stockUsed: emptyItems(),
+          notServed: [],
+        };
+      }
+
+      const records = monthRecords(wanted);
+      const served = new Set(records.map((record) => record.cnic));
+      const byArea = emptyAreas();
+      const stockUsed = emptyItems();
+
+      for (const record of records) {
+        if (isArea(record.area)) {
+          byArea[record.area] += 1;
+        }
+        for (const item of ITEMS) {
+          stockUsed[item] += record.package[item];
+        }
+      }
+
+      const notServed = families
+        .filter((family) => family.status === "eligible" && !served.has(family.cnic))
+        .map((family) => family.cnic);
+
       return {
-        familiesServed: 0,
-        byArea: emptyAreas(),
-        stockUsed: emptyItems(),
-        notServed: [],
+        familiesServed: served.size,
+        byArea,
+        stockUsed,
+        notServed,
       };
+    },
+
+    getMonthlyDistributions(month: string): Distribution[] {
+      const wanted = typeof month === "string" ? month.trim() : "";
+      if (monthError(wanted) !== null) return [];
+      return monthRecords(wanted).map((record) => ({
+        ...record,
+        package: { ...record.package },
+      }));
     },
 
     getData(): DeskData {

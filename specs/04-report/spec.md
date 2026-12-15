@@ -1,39 +1,35 @@
 # Spec: Monthly Report
 
 - Feature: 04 Monthly Report
-- Status: Checked
+- Status: Done
 
 > A spec says WHAT and WHY. Do not write code, file names or libraries here.
 
 ## 1. Goal
-At the end of the month nobody knows how many families were helped, how much stock went out, or who was missed. The supervisor needs one monthly report that counts the families served, shows every area, totals the items used, lists the eligible families who did not get ration, and downloads the totals as a CSV. The report reads the distributions already saved by Distribution; it never changes families, stock or slips.
+At the end of the month nobody knows how many families were helped, how much stock went out, or who was missed. The supervisor needs one monthly report that counts the families served, shows every area, totals the items used, lists the eligible families who did not get ration, and downloads the month's rows and totals as a CSV. The report reads the distributions already saved by Distribution; it never changes families, stock or slips.
 
 ## 2. User stories
 - As a supervisor, I want to see how many families got ration in a month, so that I can report the desk's work.
 - As a supervisor, I want the count for every area, so that I can see which areas are being missed.
 - As a stock keeper, I want to know how much of each item was used, so that I can plan the next purchase.
 - As a volunteer, I want the list of eligible families who did not get ration, so that I can follow up with them.
-- As a volunteer, I want to download the totals as a CSV, so that I can keep a record and share it.
+- As a volunteer, I want to download the month's rows and item totals as a CSV, so that I can keep a record and share it.
 
 ## 3. Rules
 - R22: The report is for one chosen month in `YYYY-MM` form, for example `2026-12`, and shows how many families got ration in that month. A family counts once when it has at least one successful distribution dated from the first day to the last day of the month; both boundary days belong to the month. Distributions dated before or after the month do not count, and refused attempts never count because they are not saved. A month with no ration shows 0. The volunteer chooses the month, and it defaults to the current month. A malformed month (for example `2026-13`) or a future month is refused with a clear message, and no report and no CSV are shown. If a report is built for a malformed or future month, it is empty: 0 families served, every area 0, every item 0 and no names.
 - R23: The report shows the number of served families for each of the five areas: Naya Nazimabad, Orangi, Korangi, Lyari and Malir. Every area is shown, even when its count is 0, in that fixed order. A family is counted in the area saved with its distribution. The five area counts add up to the R22 total.
 - R24: The report shows how much of each of the five items was used in the month: flour (kg), rice (kg), sugar (kg), oil (litres) and daal (kg). The amount is the total of the packages of every successful distribution dated in the month, using the Small or Large package from R13. Every item is shown, even when its amount is 0, in the fixed order flour, rice, sugar, oil, daal. Refused rations and distributions outside the month add nothing.
 - R25: The report lists the eligible families that did not get ration in that month. A family is on the list when its current status is eligible and it has no successful distribution dated in the month. Families with review or not eligible status are never on the list. The list follows the order the families were registered. Each entry shows the family name, the masked CNIC (like `42101-*******-1`) and the area; the full CNIC is never shown. When every eligible family was served, the list is empty and the screen says none.
-- R26: The report can be downloaded as a CSV file named `ration-report-YYYY-MM.csv`, for example `ration-report-2026-12.csv`. The CSV holds totals only: the month, families served, families not served (a count only), the five area counts and the five item amounts. It never contains a family name or a CNIC. The numbers in the CSV are the same as the screen. Values are whole numbers without thousands separators, and item labels carry the unit. A malformed or future month downloads nothing.
+- R26: The report can be downloaded as a CSV file named `ration-report-YYYY-MM.csv`, for example `ration-report-2026-12.csv`. The CSV holds the month's distributions: one row for every successful ration dated in that month, with the slip number, date, family name, masked CNIC, area, package size and the five item amounts. The rows are in slip order, oldest date first. After the rows, the CSV shows the month totals: families served and the total used of each of the five items. It never contains a full CNIC. The numbers in the CSV are the same as the screen. Values are whole numbers without thousands separators, item labels carry the unit, and a value with a comma is quoted. A malformed or future month downloads nothing.
 
   Example CSV for the December 2026 report:
   ```
   Month,2026-12
   Families served,2
-  Families not served,1
-  Area,Families served
-  Naya Nazimabad,0
-  Orangi,1
-  Korangi,1
-  Lyari,0
-  Malir,0
-  Item,Used
+  Slip,Date,Family,Masked CNIC,Area,Package,Flour (kg),Rice (kg),Sugar (kg),Oil (litres),Daal (kg)
+  2026-12-01-001,2026-12-01,Ayesha Khan,42101-*******-1,Orangi,Small,10,5,2,2,2
+  2026-12-31-001,2026-12-31,Bilal Khan,42101-*******-2,Korangi,Large,20,10,4,4,4
+  Item,This month
   Flour (kg),30
   Rice (kg),15
   Sugar (kg),6
@@ -69,12 +65,12 @@ At the end of the month nobody knows how many families were helped, how much sto
 - R25-f: Given Farah Bibi got ration on 2026-11-30, when the December 2026 report is shown, then Farah Bibi is on the not-served list because her November ration does not count for December.
 - R25-g: Given Farah Bibi is on the not-served list, when the list is shown, then it shows `42101-*******-5` and never the full CNIC `42101-5678901-5`.
 - R25-h: Given Usman Tariq (eligible, Malir) got ration on 2027-01-01, when the December 2026 report is shown, then Usman Tariq is on the not-served list because his ration is outside December.
-- R26-a: Given Ayesha Khan (Small) got ration on 2026-12-01, Bilal Khan (Large) got ration on 2026-12-31, and eligible Farah Bibi got no ration in December, when the December CSV is downloaded, then the file is named `ration-report-2026-12.csv` and contains Month 2026-12, Families served 2, Families not served 1, area rows Naya Nazimabad 0, Orangi 1, Korangi 1, Lyari 0, Malir 0, and item rows Flour (kg) 30, Rice (kg) 15, Sugar (kg) 6, Oil (litres) 6, Daal (kg) 6.
-- R26-b: Given no family got ration in 2026-11 and three eligible families got no ration that month, when the November CSV is downloaded, then it contains Families served 0, Families not served 3, every area 0 and every item 0.
-- R26-c: Given the December 2026 CSV, when it is opened, then it contains no family name (for example no `Ayesha Khan`) and no CNIC or part of a CNIC (for example no `42101`).
+- R26-a: Given Ayesha Khan (Small) got ration on 2026-12-01, Bilal Khan (Large) got ration on 2026-12-31, and eligible Farah Bibi got no ration in December, when the December CSV is downloaded, then the file is named `ration-report-2026-12.csv`, has two family rows (`2026-12-01-001`, Ayesha Khan, `42101-*******-1`, Orangi, Small, 10/5/2/2/2 and `2026-12-31-001`, Bilal Khan, `42101-*******-2`, Korangi, Large, 20/10/4/4/4), and ends with totals Families served 2, Flour (kg) 30, Rice (kg) 15, Sugar (kg) 6, Oil (litres) 6 and Daal (kg) 6.
+- R26-b: Given no family got ration in 2026-11, when the November CSV is downloaded, then it has no family rows, Families served 0, and every item total 0.
+- R26-c: Given the December 2026 CSV, when it is opened, then every family row shows the masked CNIC (for example `42101-*******-1`), and the full CNIC (for example `42101-1234567-1`) never appears.
 - R26-d: Given today is 2026-12-15, when the volunteer tries to download the future month 2027-01, then it is refused with a clear message and no file is made.
 - R26-e: Given the month text `2026-13`, when the volunteer tries to download it, then it is refused with a clear message and no file is made.
-- R26-f: Given the December 2026 report shows 2 families served, 1 family not served, the area counts above and the item amounts above, when the CSV is downloaded, then every number in the CSV equals the number on the screen.
+- R26-f: Given the December 2026 report shows 2 families served and the item totals above, when the CSV is downloaded, then the totals in the CSV equal the screen numbers and equal the sum of its family rows.
 
 ## 5. Edge cases
 - Month boundaries are inclusive: 2026-12-01 and 2026-12-31 are in December 2026; 2026-11-30 and 2027-01-01 are outside.
@@ -84,7 +80,12 @@ At the end of the month nobody knows how many families were helped, how much sto
 - A past month uses the families' current status for the not-served list; no status history is stored.
 - A family registered after the chosen month still appears on the not-served list for that month, because no registration date is stored.
 - Refused distributions never appear in any report number.
-- The CSV is totals only; the not-served names are on the screen only. The CSV never contains a name or CNIC.
+- The CSV lists the families who got ration in the month, with the items each one got. The not-served list stays on the screen and is not in the CSV.
+- An empty month has the CSV headers and totals but no family rows.
+- A family name with a comma is wrapped in double quotes.
+- The CSV never contains a full CNIC; every family row shows the masked CNIC only.
+- If saved data holds two slips for one family in a month, the CSV has two family rows, families served counts the family once, and the item totals include both packages.
+- The CSV rows follow slip order, oldest date first.
 - The not-served list follows registration order, not alphabetical order.
 - The area order is fixed: Naya Nazimabad, Orangi, Korangi, Lyari, Malir. The item order is fixed: flour, rice, sugar, oil, daal.
 - A month with no eligible families has an empty not-served list and the screen says none.
@@ -94,7 +95,6 @@ At the end of the month nobody knows how many families were helped, how much sto
 ## 6. Not included
 - Editing or deleting distributions.
 - Status history or a report of how a family's status changed.
-- A per-family slip history in the CSV.
 - Charts or graphs.
 - Comparing two months side by side.
 - Printing the report.
@@ -106,8 +106,10 @@ At the end of the month nobody knows how many families were helped, how much sto
 ## 7. Questions and client answers
 | Question | Client's answer |
 |---|---|
-| What does the CSV contain? | Totals only: families served, per-area counts and item totals. No family names. |
-| Is the not-served count included in the CSV? | Yes, as a count only. Names and CNICs stay on the screen. (Our decision, not asked.) |
+| What does the CSV contain? | The month's distributions: one row per served family with the items given, then the monthly item totals. |
+| Does the CSV include the not-served list or count? | No. The not-served names stay on the screen. |
+| Does the CSV include the area summary? | No. Each family row shows the area. (Our decision, not asked.) |
+| Is the CNIC full or masked in the CSV? | Masked only, like `42101-*******-1`. |
 | Can one family get two slips in the same month? | No. One family gets one slip, so a family is counted once. |
 | Which families are on the not-served list? | Every family that is eligible now and got no ration in that month. |
 | Can the volunteer choose a future month? | No. Only the current month and past months are allowed. |
@@ -117,3 +119,6 @@ At the end of the month nobody knows how many families were helped, how much sto
 
 ## 8. Change log
 - v1 (2026-12-15): first version from CLIENT-BRIEF.md R22–R26. Client chose a totals-only CSV, one slip per family, the current eligible families for the not-served list, and no future months.
+- v2 (2026-12-15): Feature 4 built. Added the real monthly report, the month and CSV helpers, the Report page with the month picker and the CSV download, and the Home link. All 33 report tests pass, the existing tests still pass and the build is green. Status set to Done.
+- v3 (2026-12-15): client changed the CSV from totals-only to one row per served family with the items given, plus the monthly item totals. The not-served list and the per-area summary stay on the screen, and the CNIC stays masked.
+- v4 (2026-12-15): code, tests, plan and tasks updated to the v3 CSV. Added `getMonthlyDistributions`, the family rows and monthly totals in `reportToCsv`, and the new R26 tests. All 135 tests pass, the build is green and the status is Done.

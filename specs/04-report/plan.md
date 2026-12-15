@@ -5,15 +5,15 @@
 > A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
 
 ## 1. Approach
-Build `getMonthlyReport(month)` in `lib/ration-desk.ts` as a read-only function over the saved families and distributions. Filter distributions by the month prefix, count distinct CNICs, add each record's package to the item totals, add its area to the area totals, and build the not-served list from eligible families with no record in the month. Put the month checks and the CSV text in a small pure `lib/report.ts` so the page and the tests share one version of the rules without React. Write the 33 tests first (one per acceptance criterion), then build the counts, the not-served list, the page and the CSV download. The page only reads saved data and downloads the totals; it never writes anything.
+Build `getMonthlyReport(month)` in `lib/ration-desk.ts` as a read-only function over the saved families and distributions. Filter distributions by the month prefix, count distinct CNICs, add each record's package to the item totals, add its area to the area totals, and build the not-served list from eligible families with no record in the month. Add `getMonthlyDistributions(month)` so the CSV can list the month's successful rations. Put the month checks and the CSV text in a small pure `lib/report.ts` so the page and the tests share one version of the rules without React. Write the 33 tests first (one per acceptance criterion), then build the counts, the not-served list, the page and the CSV download. The page only reads saved data and downloads the month's rows and totals; it never writes anything.
 
 Features 1–3 are already built. The current `getMonthlyReport` is a stub that always returns zeros, so every R22–R26 test fails until it is replaced.
 
 ## 2. Files
 | File | New or changed | What it does |
 |---|---|---|
-| lib/ration-desk.ts | changed | real `getMonthlyReport`: month filter, distinct family count, area counts, item totals and the not-served list; saved distributions must have a known area |
-| lib/report.ts | new | pure helpers: current month, real-month check, refusal message, CSV text and CSV file name |
+| lib/ration-desk.ts | changed | real `getMonthlyReport`: month filter, distinct family count, area counts, item totals and the not-served list; `getMonthlyDistributions` for the CSV rows; saved distributions must have a known area |
+| lib/report.ts | new | pure helpers: current month, real-month check, refusal message, CSV text (family rows plus totals) and CSV file name |
 | tests/04-report.test.ts | new | 33 tests, one for every acceptance criterion |
 | app/report/page.tsx | new | month picker, summary, area table, item table, not-served list and CSV download |
 | app/page.tsx | changed | home link to the Report page |
@@ -46,7 +46,7 @@ What `getMonthlyReport("2026-12")` returns for the data above:
   notServed: ["42101-5678901-5"]
 }
 ```
-- `notServed` holds CNICs because that is the fixed contract shape. The page looks each one up with `getFamily` and shows the name, `maskCnic(cnic)` and area. The CSV never contains them.
+- `notServed` holds CNICs because that is the fixed contract shape. The page looks each one up with `getFamily` and shows the name, `maskCnic(cnic)` and area. The CSV lists only the served families, and every family row carries the masked CNIC, never the full CNIC.
 - `byArea` and `stockUsed` always contain all five keys, zero when nothing was used.
 - A family counts once even if the saved data holds two slips for it in the same month.
 - The report never changes families, stock or distributions.
@@ -55,11 +55,12 @@ What `getMonthlyReport("2026-12")` returns for the data above:
 | Function | Input | Output | Rules |
 |---|---|---|---|
 | getMonthlyReport(month) | month text like `2026-12` | `{ familiesServed, byArea, stockUsed, notServed }` | R22–R25 |
+| getMonthlyDistributions(month) | month text like `2026-12` | the month's successful distributions, in saved order | R26 |
 | currentMonth(now?) | optional date | the current month as `YYYY-MM` | R22 |
 | isRealMonth(month) | month text | true when it is a real `YYYY-MM` month | R22 |
 | monthError(month, now?) | month text, optional date | a clear message, or `null` when the month can be reported | R22 |
 | reportFileName(month) | month text | `ration-report-2026-12.csv` | R26 |
-| reportToCsv(month, report) | month text, report | the CSV text, totals only | R26 |
+| reportToCsv(month, report, rows) | month text, report, month's distributions | the CSV text: one family row per distribution, then the item totals | R26 |
 
 - `getMonthlyReport` trims the month and returns the empty report (0 families, every area 0, every item 0, empty list) when `monthError` is not `null`, including a malformed or future month.
 - A distribution belongs to the month when its saved date starts with `month + "-"`. Both the first and the last day belong to the month; the day before and the day after do not.
@@ -69,7 +70,7 @@ What `getMonthlyReport("2026-12")` returns for the data above:
 - `notServed` is built from `families` in their saved order: keep a family when its status is `eligible` and its CNIC is not in the month's served set, and return its CNIC. No registration date is stored, so a family registered later still appears for an earlier month.
 - `currentMonth` uses local date parts, like the Distribution page's today value, so the default month matches the volunteer's calendar.
 - `isRealMonth` accepts only four digits, a dash and `01` to `12`. `monthError` first rejects a malformed month, then rejects a month greater than `currentMonth`; both messages are clear and shown by the page.
-- `reportToCsv` builds the fixed order from the spec: month, families served, families not served (the length of `notServed`), then the five area rows, then the five item rows with units. Lines are joined with `\n`, values are plain whole numbers, and no names or CNICs are included.
+- `reportToCsv` builds the fixed order from the spec: the month, families served, a header row, one row for every distribution in the month (slip, date, family name, masked CNIC, area, package size and the five item amounts), then the item totals with units. Rows are sorted by date and then by slip number, so the oldest date comes first. Lines are joined with `\n`, values are plain whole numbers, and a value with a comma, quote or line break is wrapped in double quotes. The CSV never contains a full CNIC.
 - The page calls `monthError` before showing a report or downloading. On an error it shows the message and no report and no download.
 
 ## 5. Screens
@@ -79,7 +80,7 @@ One Report page:
 - A table of all five areas with the families served in each, fixed order, zeros included.
 - A table of all five items with the amount used, labels and units (Flour (kg), Rice (kg), Sugar (kg), Oil (litres), Daal (kg)), zeros included.
 - A not-served list with family name, masked CNIC and area, in registration order. When it is empty, show "None".
-- A Download CSV button that downloads `ration-report-YYYY-MM.csv` with the same totals and no names or CNICs.
+- A Download CSV button that downloads `ration-report-YYYY-MM.csv` with one row per served family and the monthly item totals, matching the screen. Every family row shows the masked CNIC, never the full CNIC, and the not-served list and area summary stay on the screen only.
 - A clear message for a malformed or future month, with no report and no download.
 - A Home link. The page is read-only and never shows a full CNIC.
 
@@ -115,12 +116,12 @@ All tests go in `tests/04-report.test.ts`. Each acceptance criterion has its own
 | R25-f: last month's ration does not remove a family from the list | R25-f | tests/04-report.test.ts |
 | R25-g: the list shows the masked CNIC, not the full CNIC | R25-g | tests/04-report.test.ts |
 | R25-h: a January ration leaves the family on the December list | R25-h | tests/04-report.test.ts |
-| R26-a: the December CSV has the expected totals | R26-a | tests/04-report.test.ts |
-| R26-b: an empty month CSV has zero totals | R26-b | tests/04-report.test.ts |
-| R26-c: the CSV has no family name or CNIC | R26-c | tests/04-report.test.ts |
+| R26-a: the December CSV has two family rows and the month totals | R26-a | tests/04-report.test.ts |
+| R26-b: an empty month CSV has no family rows and zero totals | R26-b | tests/04-report.test.ts |
+| R26-c: every family row shows the masked CNIC only | R26-c | tests/04-report.test.ts |
 | R26-d: a future month is refused before download | R26-d | tests/04-report.test.ts |
 | R26-e: a malformed month is refused before download | R26-e | tests/04-report.test.ts |
-| R26-f: every CSV number equals the screen report | R26-f | tests/04-report.test.ts |
+| R26-f: the CSV totals equal the screen and the family rows | R26-f | tests/04-report.test.ts |
 
 ## 7. Risks
 - Month filtering with a `Date` object can be off by one through time zones. Match the saved `YYYY-MM-DD` text prefix instead.
@@ -130,8 +131,8 @@ All tests go in `tests/04-report.test.ts`. Each acceptance criterion has its own
 - `notServed` must use the families' current status and their saved order. No registration date is stored; the client accepted that a family registered later appears for an earlier month.
 - The saved-data check for distributions currently accepts any area text. An unknown area would not match any of the five keys and would break the “areas add up” rule. Require an area from `AREAS` on load.
 - The page could render the raw CNICs in `notServed`. Always pass them through `maskCnic`, and never show the full CNIC.
-- The CSV could accidentally include names or CNICs. Build it from `familiesServed`, `byArea`, `stockUsed` and the length of `notServed` only.
-- The CSV format can drift from the screen if it is built twice. Build it once with `reportToCsv` and test the exact text.
+- The CSV could leak a full CNIC. Build every family row with `maskCnic` and test the exact text.
+- The CSV format can drift from the screen if the CSV totals are computed twice. Build the row totals from `report.stockUsed` and test the exact text; the family rows come from `getMonthlyDistributions`.
 - An empty month must still show all five areas and all five items as 0, not hide them.
 - The default month is computed in the browser after mount, so server and client do not disagree. Do not read `window` or the clock during the first render.
 - A downloaded file needs a temporary link and a Blob URL. Revoke the URL after the click so the browser does not keep it.
