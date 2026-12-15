@@ -14,6 +14,9 @@ export default function Home() {
       <p>
         <Link href="/distribution">Open Distribution</Link>
       </p>
+      <p>
+        <Link href="/report">Open Report</Link>
+      </p>
     </main>
   );
 }
