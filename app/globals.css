@@ -49,6 +49,37 @@ a {
   font-weight: 600;
 }
 
+.slip {
+  border: 1px solid #d6dde6;
+  border-radius: 8px;
+  padding: 16px;
+  margin-top: 16px;
+  max-width: 480px;
+}
+
+.slip h2 {
+  margin-top: 0;
+}
+
+.slip dl {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.slip dt {
+  font-weight: 600;
+}
+
+.slip dd {
+  margin: 0;
+}
+
+.slip-row {
+  display: contents;
+}
+
 table {
   border-collapse: collapse;
   width: 100%;

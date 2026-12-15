@@ -28,6 +28,19 @@ export type FamilyInput = {
 
 export type Family = FamilyInput & { status: Status };
 
+export type PackageSize = "Small" | "Large";
+
+/** One successful ration. Refusals are never stored. */
+export type Distribution = {
+  slip: string;
+  cnic: string;
+  name: string;
+  area: string;
+  date: string;
+  packageSize: PackageSize;
+  package: Record<Item, number>;
+};
+
 /** Every action returns { ok: true, ... } or { ok: false, error: "clear message" }. */
 export type Fail = { ok: false; error: string };
 export type Result<T = object> = ({ ok: true } & T) | Fail;
@@ -55,7 +68,9 @@ export type RationDesk = {
 
 const CNIC_PATTERN = /^\d{5}-\d{7}-\d{1}$/;
 const PHONE_PATTERN = /^03\d{9}$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const LOW_STOCK_LIMIT = 10;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const SMALL_PACKAGE: Record<Item, number> = {
   flour: 10,
@@ -87,6 +102,10 @@ function isStatus(value: unknown): value is Status {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function isAmount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
 
 function isFamily(value: unknown): value is Family {
@@ -125,6 +144,60 @@ function readSavedStock(saved: DeskData): Record<Item, number> {
   return stock;
 }
 
+/** A real calendar date in YYYY-MM-DD form, not a date like 2026-02-31. */
+function isRealDate(value: string): boolean {
+  if (!DATE_PATTERN.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+/** Whole days since 1970, counted from the date parts only. */
+function dateToDay(value: string): number {
+  const [year, month, day] = value.split("-").map(Number);
+  return Date.UTC(year, month - 1, day) / DAY_MS;
+}
+
+function todayString(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function packageSizeFor(members: number): PackageSize {
+  return members <= 4 ? "Small" : "Large";
+}
+
+function isDistribution(value: unknown): value is Distribution {
+  if (!isRecord(value)) return false;
+  const pkg = value.package;
+  if (!isRecord(pkg)) return false;
+  return (
+    typeof value.slip === "string" &&
+    typeof value.cnic === "string" &&
+    typeof value.name === "string" &&
+    typeof value.area === "string" &&
+    typeof value.date === "string" &&
+    isRealDate(value.date) &&
+    (value.packageSize === "Small" || value.packageSize === "Large") &&
+    ITEMS.every((item) => isAmount(pkg[item]))
+  );
+}
+
+/** Old or broken saved distributions are dropped instead of crashing the desk. */
+function readSavedDistributions(saved: DeskData): Distribution[] {
+  if (!isRecord(saved) || !Array.isArray(saved.distributions)) return [];
+  return saved.distributions
+    .filter(isDistribution)
+    .map((record) => ({ ...record, package: { ...record.package } }));
+}
+
 function emptyAreas(): Record<Area, number> {
   return Object.fromEntries(AREAS.map((area) => [area, 0])) as Record<Area, number>;
 }
@@ -153,10 +226,22 @@ export function packageFor(members: number): Record<Item, number> {
 export function createRationDesk(saved?: DeskData): RationDesk {
   const families: Family[] = readSavedFamilies(saved);
   const stock: Record<Item, number> = readSavedStock(saved);
+  const distributions: Distribution[] = readSavedDistributions(saved);
 
   function findFamily(cnic: string): Family | undefined {
     const wanted = cnic.trim();
     return families.find((family) => family.cnic === wanted);
+  }
+
+  /** The latest successful date for a family, not the last record added. */
+  function latestDistributionDate(cnic: string): string | undefined {
+    let latest: string | undefined;
+    for (const record of distributions) {
+      if (record.cnic === cnic && (!latest || record.date > latest)) {
+        latest = record.date;
+      }
+    }
+    return latest;
   }
 
   return {
@@ -222,9 +307,54 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return ITEMS.filter((item) => stock[item] <= LOW_STOCK_LIMIT);
     },
 
-    // Feature 3: distribution is built later.
-    distribute(): Result<{ slip: string; package: Record<Item, number> }> {
-      return { ok: false, error: "Distribution is not available yet." };
+    distribute(cnic: string, date: string): Result<{ slip: string; package: Record<Item, number> }> {
+      const wantedCnic = typeof cnic === "string" ? cnic.trim() : "";
+      const wantedDate = typeof date === "string" ? date.trim() : "";
+
+      const family = findFamily(wantedCnic);
+      if (!family) {
+        return { ok: false, error: "This CNIC is not registered." };
+      }
+      if (family.status === "review") {
+        return { ok: false, error: "This family is under review. No ration yet." };
+      }
+      if (family.status !== "eligible") {
+        return { ok: false, error: "This family is not eligible for ration." };
+      }
+      if (!isRealDate(wantedDate)) {
+        return { ok: false, error: "Distribution date must be a real date like 2026-12-14." };
+      }
+      if (wantedDate > todayString()) {
+        return { ok: false, error: "Distribution date cannot be in the future." };
+      }
+
+      const lastDate = latestDistributionDate(family.cnic);
+      if (lastDate && dateToDay(wantedDate) - dateToDay(lastDate) <= 30) {
+        return { ok: false, error: "This family already got ration in the last 30 days." };
+      }
+
+      const pkg = packageFor(family.members);
+      if (ITEMS.some((item) => stock[item] < pkg[item])) {
+        return { ok: false, error: "Not enough stock for this package. Nothing was taken." };
+      }
+
+      const sameDayCount = distributions.filter((record) => record.date === wantedDate).length;
+      const slip = `${wantedDate}-${String(sameDayCount + 1).padStart(3, "0")}`;
+
+      for (const item of ITEMS) {
+        stock[item] -= pkg[item];
+      }
+      distributions.push({
+        slip,
+        cnic: family.cnic,
+        name: family.name,
+        area: family.area,
+        date: wantedDate,
+        packageSize: packageSizeFor(family.members),
+        package: pkg,
+      });
+
+      return { ok: true, slip, package: pkg };
     },
 
     // Feature 4: the monthly report is built later.
@@ -241,6 +371,10 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return {
         families: families.map((family) => ({ ...family })),
         stock: { ...stock },
+        distributions: distributions.map((record) => ({
+          ...record,
+          package: { ...record.package },
+        })),
       };
     },
   };
