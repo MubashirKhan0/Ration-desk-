@@ -1,7 +1,7 @@
 # Spec: Distribution
 
 - Feature: 03 Distribution
-- Status: Checked
+- Status: Done
 
 > A spec says WHAT and WHY. Do not write code, file names or libraries here.
 
@@ -91,3 +91,4 @@ Some families collect ration twice, and the desk cannot tell who already receive
 
 ## 8. Change log
 - v1 (2026-12-15): first version from CLIENT-BRIEF.md R16–R21. Client set a rolling 30-day wait (day 31 allowed), date plus daily slip numbers, and allowed past dates but not future dates.
+- v2 (2026-12-15): Feature 3 built. Restored the Feature 2 Stock work from `feature/02-stock` as the prerequisite, added `distribute`, saved distributions, stock reduction, the 30-day wait, slip numbers and the Distribution page. All 26 distribution tests pass and the build is green. Status set to Done.
